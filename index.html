@@ -230,6 +230,25 @@
       color: #aaa;
     }
 
+    /* Platform-specific help: touch help only on coarse pointers */
+    .touch-help { display: none; }
+    body.is-touch .touch-help { display: flex; }
+    body.is-touch .kbd-help { display: none; }
+    #controls-banner-touch {
+      width: 100%;
+      margin-top: 15px;
+      background: linear-gradient(180deg, #111 0%, #222 100%);
+      border: 3px solid #d4af37;
+      border-radius: 10px;
+      padding: 12px;
+      flex-wrap: wrap;
+      gap: 6px;
+      justify-content: space-around;
+      align-items: center;
+      font-size: clamp(8px, 1.6vw, 11px);
+      color: #aaa;
+    }
+
     .key-badge {
       background: #333; color: #ffea00;
       padding: 4px 8px; border-radius: 4px; border: 1px solid #666;
@@ -270,13 +289,17 @@
       </div>
     </div>
 
-    <div id="controls-banner">
+    <div id="controls-banner" class="kbd-help">
       <div><span class="key-badge">UP / DOWN</span> Lane</div>
       <div><span class="key-badge">LEFT / RIGHT</span> Run</div>
-      <div><span class="key-badge">SPACE</span> Pour</div>
+      <div><span class="key-badge">SPACE</span> Pour (hold to keep pouring)</div>
       <div><span class="key-badge">P</span> Pause</div>
       <div><span class="key-badge">M</span> Mute</div>
-      <div><span class="key-badge">TOUCH</span> Tap lane to move, hold right end to pour</div>
+    </div>
+    <div id="controls-banner-touch" class="touch-help">
+      <div><span class="key-badge">TAP A BAR</span> Run there</div>
+      <div><span class="key-badge">HOLD RIGHT END</span> Pour</div>
+      <div><span class="key-badge">TOP RIGHT ICONS</span> Mute &amp; pause</div>
     </div>
   </div>
 
@@ -294,13 +317,29 @@ class SoundEngine {
     this.themeTranspose = 0;
   }
 
-  toggleMute() { this.isMuted = !this.isMuted; }
+  toggleMute() {
+    this.isMuted = !this.isMuted;
+    if (!this.isMuted && this.ctx) this.playTip(); // audible "sound is on" confirmation
+  }
 
   init() {
     if (!this.ctx) {
       this.ctx = new (window.AudioContext || window.webkitAudioContext)();
     }
     if (this.ctx.state === 'suspended') this.ctx.resume();
+    if (!this.unlocked) {
+      this.unlocked = true;
+      // Silent one-sample blip inside the user gesture unlocks audio on iOS/Android
+      try {
+        const osc = this.ctx.createOscillator();
+        const gain = this.ctx.createGain();
+        gain.gain.value = 0;
+        osc.connect(gain);
+        gain.connect(this.ctx.destination);
+        osc.start();
+        osc.stop(this.ctx.currentTime + 0.01);
+      } catch (e) {}
+    }
   }
 
   playMusic(theme) {
@@ -328,7 +367,7 @@ class SoundEngine {
       const gain = this.ctx.createGain();
       osc.type = this.themeWave;
       osc.frequency.setValueAtTime(notes[noteIndex], this.ctx.currentTime);
-      gain.gain.setValueAtTime(0.005, this.ctx.currentTime);
+      gain.gain.setValueAtTime(0.025, this.ctx.currentTime);
       gain.gain.exponentialRampToValueAtTime(0.001, this.ctx.currentTime + 0.18);
       osc.connect(gain);
       gain.connect(this.ctx.destination);
@@ -413,6 +452,11 @@ class SoundEngine {
 }
 
 const sound = new SoundEngine();
+
+// Show touch instructions on phones/tablets, keyboard instructions elsewhere
+const IS_TOUCH = (navigator.maxTouchPoints > 0) ||
+  (window.matchMedia && window.matchMedia('(pointer: coarse)').matches);
+if (IS_TOUCH) document.body.classList.add('is-touch');
 
 // ============================================================================
 // THEMES - one per level, cycling (like the original's different bars)
@@ -958,7 +1002,7 @@ function draw() {
     ctx.fillText('PAUSED', canvas.width / 2, 280);
     ctx.fillStyle = '#fff';
     ctx.font = '12px "Press Start 2P"';
-    ctx.fillText('PRESS P OR TAP TO RESUME', canvas.width / 2, 330);
+    ctx.fillText(IS_TOUCH ? 'TAP THE PAUSE ICON TO RESUME' : 'PRESS P OR TAP TO RESUME', canvas.width / 2, 330);
   } else if (gameState === 'GAMEOVER') {
     ctx.fillStyle = '#ff3333';
     ctx.font = '28px "Press Start 2P"';
@@ -1241,18 +1285,33 @@ function drawTitleScreen() {
   ctx.fillText('SERVE BEERS & COLLECT MUGS', canvas.width / 2, 330);
   ctx.fillText('4 BARS: SALOON, SPORTS, PUNK, SPACE', canvas.width / 2, 360);
 
+  ctx.fillStyle = '#aaa';
+  ctx.font = '9px "Press Start 2P"';
+  if (IS_TOUCH) {
+    ctx.fillText('TAP A BAR TO RUN THERE', canvas.width / 2, 392);
+    ctx.fillText('HOLD THE RIGHT END TO POUR', canvas.width / 2, 412);
+  } else {
+    ctx.fillText('ARROWS MOVE - SPACE POURS - P PAUSES', canvas.width / 2, 392);
+  }
+
   if (highScore > 0) {
     ctx.fillStyle = '#ffea00';
-    ctx.fillText('HIGH SCORE: ' + highScore, canvas.width / 2, 405);
+    ctx.font = '12px "Press Start 2P"';
+    ctx.fillText('HIGH SCORE: ' + highScore, canvas.width / 2, 440);
   }
 
   ctx.fillStyle = '#00ffcc';
   ctx.font = '14px "Press Start 2P"';
-  ctx.fillText('PRESS SPACE / TAP TO START', canvas.width / 2, 450);
+  ctx.fillText(IS_TOUCH ? 'TAP TO START' : 'PRESS SPACE TO START', canvas.width / 2, 475);
 
   ctx.fillStyle = '#aaa';
   ctx.font = '10px "Press Start 2P"';
-  ctx.fillText('1983 BALLY MIDWAY ARCADE REMAKE', canvas.width / 2, 520);
+  if (IS_TOUCH) {
+    ctx.fillText('SOUND STARTS AFTER YOUR FIRST TAP', canvas.width / 2, 505);
+    ctx.fillText('CHECK SILENT MODE / VOLUME', canvas.width / 2, 525);
+  } else {
+    ctx.fillText('1983 BALLY MIDWAY ARCADE REMAKE', canvas.width / 2, 520);
+  }
 }
 
 // ============================================================================
