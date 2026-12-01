@@ -1,5 +1,5 @@
 /* Tapper: Plus Edition - service worker. Bump VERSION on every deploy so updates reach devices. */
-const VERSION = 'tapper-plus-2026-12-01a';
+const VERSION = 'tapper-plus-2026-12-01b';
 const ASSETS = [
   './',
   'index.html',
