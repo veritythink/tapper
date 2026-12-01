@@ -577,7 +577,7 @@ canvas.addEventListener('pointerdown', (e) => {
   e.preventDefault();
   sound.init();
   pointerDown = true;
-  canvas.setPointerCapture(e.pointerId);
+  try { canvas.setPointerCapture(e.pointerId); } catch (err) {}
   const p = pointerPos(e);
 
   if (inBox(p, MUTE_BOX)) { sound.toggleMute(); return; }
