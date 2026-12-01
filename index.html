@@ -262,6 +262,23 @@
       font-size: clamp(7px, 1.4vw, 10px);
       display: inline-block; margin: 2px;
     }
+  
+    /* Large pause/mute buttons for touch: the canvas HUD icons are too small to hit on phones */
+    .touch-actions { display: flex; gap: 10px; width: 100%; justify-content: center; margin-top: 10px; }
+    .touch-action-btn {
+      font-family: "Press Start 2P", monospace;
+      font-size: 11px;
+      padding: 14px 18px;
+      min-height: 48px;
+      min-width: 118px;
+      background: linear-gradient(180deg, #d4af37 0%, #a8842a 100%);
+      color: #1c0d06;
+      border: 2px solid #6b5118;
+      border-radius: 10px;
+      cursor: pointer;
+      touch-action: manipulation;
+    }
+    .touch-action-btn:active { transform: translateY(1px); }
   </style>
 </head>
 <body>
@@ -306,7 +323,10 @@
     <div id="controls-banner-touch" class="touch-help">
       <div><span class="key-badge">TAP A BAR</span> Run there</div>
       <div><span class="key-badge">HOLD RIGHT END</span> Pour</div>
-      <div><span class="key-badge">TOP RIGHT ICONS</span> Mute &amp; pause</div>
+      <div class="touch-actions">
+        <button type="button" id="btn-pause" class="touch-action-btn">&#9208; PAUSE</button>
+        <button type="button" id="btn-mute" class="touch-action-btn">&#128266; SOUND</button>
+      </div>
     </div>
   </div>
 
@@ -327,6 +347,7 @@ class SoundEngine {
   toggleMute() {
     this.isMuted = !this.isMuted;
     if (!this.isMuted && this.ctx) this.playTip(); // audible "sound is on" confirmation
+    if (typeof updateTouchButtons === 'function') updateTouchButtons();
   }
 
   init() {
@@ -593,7 +614,23 @@ function togglePause() {
     gameState = 'PLAYING';
     sound.playMusic(currentTheme());
   }
+  updateTouchButtons();
 }
+
+
+// Large touch buttons for pause and mute (canvas HUD icons are too small on phones)
+function updateTouchButtons() {
+  const pb = document.getElementById('btn-pause');
+  if (pb) pb.textContent = gameState === 'PAUSED' ? '\u25b6 RESUME' : '\u23f8 PAUSE';
+  const mb = document.getElementById('btn-mute');
+  if (mb) mb.textContent = sound.isMuted ? '\ud83d\udd07 MUTED' : '\ud83d\udd0a SOUND';
+}
+(function wireTouchButtons() {
+  const pb = document.getElementById('btn-pause');
+  if (pb) pb.addEventListener('click', () => { sound.init(); togglePause(); });
+  const mb = document.getElementById('btn-mute');
+  if (mb) mb.addEventListener('click', () => { sound.init(); sound.toggleMute(); });
+})();
 
 // Auto-pause when the tab loses focus
 document.addEventListener('visibilitychange', () => {
