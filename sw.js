@@ -1,5 +1,6 @@
 /* Tapper: Plus Edition - service worker. Bump VERSION on every deploy so updates reach devices. */
-const VERSION = 'tapper-plus-2026-12-01c';
+const VERSION = 'tapper-plus-2026-12-02a';
+const PREFIX = VERSION.replace(/-\d{4}-\d\d-\d\d[a-z]*$/, '') + '-'; // only ever touch this game's own caches
 const ASSETS = [
   './',
   'index.html',
@@ -21,7 +22,7 @@ self.addEventListener('install', (event) => {
 self.addEventListener('activate', (event) => {
   event.waitUntil(
     caches.keys()
-      .then((keys) => Promise.all(keys.filter((k) => k !== VERSION).map((k) => caches.delete(k))))
+      .then((keys) => Promise.all(keys.filter((k) => k.startsWith(PREFIX) && k !== VERSION).map((k) => caches.delete(k))))
       .then(() => self.clients.claim())
   );
 });
@@ -54,3 +55,4 @@ self.addEventListener('fetch', (event) => {
     );
   }
 });
+
